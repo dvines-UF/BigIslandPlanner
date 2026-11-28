@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE = 'app-shell-v1';
+const APP_SHELL_CACHE = 'app-shell-__BUILD_HASH__';
 const TILE_CACHE = 'map-tiles-v1';
 const MAX_TILES = 250;
 

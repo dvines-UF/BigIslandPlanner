@@ -8,6 +8,11 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+export function shouldDisplayMetaValue(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return normalized !== '' && normalized !== 'n/a' && normalized !== 'no' && normalized !== 'none' && normalized !== '-';
+}
+
 export function renderDetailCard(pin, { showBackButton = false, onBack } = {}) {
   const catColor = CATEGORY_COLORS[pin.category] || '#334155';
   const statusStyle = STATUS_STYLES[pin.status_badge] || {
@@ -15,6 +20,9 @@ export function renderDetailCard(pin, { showBackButton = false, onBack } = {}) {
     text: '#334155',
     border: '#cbd5e1',
   };
+
+  const showDifficulty = shouldDisplayMetaValue(pin.difficulty);
+  const showHikeDistance = shouldDisplayMetaValue(pin.hike_distance);
 
   const wrapper = document.createElement('article');
   wrapper.className = 'detail-card';
@@ -56,14 +64,22 @@ export function renderDetailCard(pin, { showBackButton = false, onBack } = {}) {
         <dt>Mode</dt>
         <dd>${escapeHtml(pin.mode)}</dd>
       </div>
-      <div class="meta-item">
+      ${
+        showDifficulty
+          ? `<div class="meta-item" data-meta-field="difficulty">
         <dt>Difficulty</dt>
         <dd>${escapeHtml(pin.difficulty)}</dd>
-      </div>
-      <div class="meta-item">
+      </div>`
+          : ''
+      }
+      ${
+        showHikeDistance
+          ? `<div class="meta-item" data-meta-field="hike_distance">
         <dt>Hike Distance</dt>
         <dd>${escapeHtml(pin.hike_distance)}</dd>
-      </div>
+      </div>`
+          : ''
+      }
       <div class="meta-item meta-item--full">
         <dt>Cost / Booking</dt>
         <dd>${escapeHtml(pin.cost_booking)}</dd>

@@ -310,7 +310,7 @@ body {
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
@@ -340,6 +340,204 @@ body {
   overflow-y: auto;
   min-height: 0;
   background: var(--bg);
+}
+
+/* Day Plan Briefing Card */
+.desktop-day-plan-slot {
+  padding: 10px 10px 4px;
+}
+
+.desktop-day-plan-slot[hidden] {
+  display: none;
+}
+
+.day-plan-card {
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.day-plan-toggle {
+  width: 100%;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border: none;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--navy);
+}
+
+.day-plan-toggle-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.day-plan-kicker-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.day-plan-badge {
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.day-plan-date {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.drive-load-pill {
+  background: #ffffff;
+  border: 1px solid #7dd3fc;
+  color: #0369a1;
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.day-plan-theme {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.day-plan-chevron {
+  font-size: 0.75rem;
+  color: var(--navy);
+  padding-top: 3px;
+  flex-shrink: 0;
+}
+
+.day-plan-body {
+  padding: 10px 12px 12px;
+  border-top: 1px solid #e0f2fe;
+}
+
+.day-plan-body[hidden] {
+  display: none;
+}
+
+.day-plan-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.day-block-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ocean);
+  margin-bottom: 2px;
+}
+
+.day-block p {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: var(--text);
+}
+
+.day-plan-callout {
+  margin-top: 9px;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.day-plan-callout--pivots {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #0284c7;
+}
+
+.day-plan-callout--alerts {
+  background: var(--sand);
+  border: 1px solid var(--sand-border);
+  border-left: 4px solid #d97706;
+}
+
+.day-callout-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 2px;
+}
+
+.day-plan-callout--pivots .day-callout-title {
+  color: #0369a1;
+}
+
+.day-plan-callout--alerts .day-callout-title {
+  color: #92400e;
+}
+
+.day-callout-body {
+  font-size: 0.79rem;
+  line-height: 1.38;
+  color: var(--text);
+}
+
+.day-plan-callout--alerts .day-callout-body {
+  color: #78350f;
+}
+
+.day-plan-jump {
+  margin-top: 10px;
+}
+
+.day-jump-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.jump-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jump-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--navy);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jump-chip:hover {
+  background: var(--ocean-light);
+  border-color: #38bdf8;
 }
 
 .list-container {
@@ -645,8 +843,9 @@ body {
   cursor: pointer;
 }
 
-/* Custom Leaflet DivIcons */
-.pin-div-icon {
+/* Custom Leaflet DivIcons & Marker Clusters */
+.pin-div-icon,
+.cluster-div-icon {
   background: transparent;
   border: none;
 }
@@ -675,6 +874,32 @@ body {
 .pin-marker--selected {
   transform: scale(1.3);
   box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.35), 0 3px 10px rgba(15, 23, 42, 0.45);
+}
+
+.cluster-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(15, 41, 66, 0.9);
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.cluster-badge--md {
+  background: rgba(2, 132, 199, 0.92);
+}
+
+.cluster-badge--lg {
+  background: rgba(14, 116, 144, 0.94);
+  width: 36px;
+  height: 36px;
+  font-size: 0.82rem;
 }
 
 .user-gps-icon {
@@ -739,6 +964,7 @@ body {
     inset: 0;
     width: 100%;
     height: 100%;
+    z-index: 1;
   }
 
   .sidebar {
@@ -752,12 +978,13 @@ body {
     height: auto;
     background: transparent;
     border-right: none;
-    z-index: 650;
+    z-index: 1050;
     pointer-events: none;
   }
 
   .app-header,
-  .filter-panel {
+  .filter-panel,
+  .mobile-day-plan-slot {
     pointer-events: auto;
   }
 
@@ -767,6 +994,32 @@ body {
     padding-right: calc(12px + env(safe-area-inset-right));
     padding-bottom: 10px;
     box-shadow: var(--shadow-sm);
+  }
+
+  .mobile-day-plan-slot {
+    display: block;
+    padding: 6px 10px 0;
+  }
+
+  .mobile-day-plan-slot[hidden] {
+    display: none;
+  }
+
+  .day-plan-card--mobile {
+    box-shadow: var(--shadow-md);
+  }
+
+  .day-plan-card--mobile .day-plan-toggle {
+    padding: 8px 10px;
+  }
+
+  .day-plan-card--mobile .day-plan-theme {
+    font-size: 0.82rem;
+  }
+
+  .day-plan-card--mobile .day-plan-body {
+    max-height: 54dvh;
+    overflow-y: auto;
   }
 
   .filter-panel {
@@ -793,6 +1046,14 @@ body {
     right: 10px;
   }
 
+  .app--mobile-day-plan .leaflet-top.leaflet-right {
+    top: calc(138px + env(safe-area-inset-top));
+  }
+
+  .app--mobile-day-plan .gps-btn {
+    top: calc(228px + env(safe-area-inset-top));
+  }
+
   .mobile-sheet {
     display: flex;
     flex-direction: column;
@@ -800,7 +1061,7 @@ body {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 700;
+    z-index: 1100;
     background: var(--surface);
     border-top-left-radius: 16px;
     border-top-right-radius: 16px;

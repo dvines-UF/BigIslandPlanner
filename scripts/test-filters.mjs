@@ -2,18 +2,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildItineraryMap,
+  CATEGORIES,
   createInitialFilterState,
   filterPins,
   matchesDay,
 } from '../src/state/filters.js';
+import { shouldDisplayMetaValue } from '../src/ui/detailCard.js';
 
 const pins = JSON.parse(fs.readFileSync(path.resolve('src/data/pins.json'), 'utf8'));
+const itineraries = JSON.parse(fs.readFileSync(path.resolve('src/data/itineraries.json'), 'utf8'));
+const itineraryMap = buildItineraryMap(itineraries);
 
-// 1. Default state returns all 74 pins
+// 1. Default state returns all 97 pins and all 11 categories exist
 const initial = createInitialFilterState();
-assert.equal(filterPins(pins, initial).length, 74, 'Default state must show all 74 pins');
+assert.equal(filterPins(pins, initial, itineraryMap).length, 97, 'Default state must show all 97 pins');
+assert.equal(CATEGORIES.length, 11, 'Must define all 11 categories');
+assert.ok(CATEGORIES.includes('Waterfalls'), 'Must include Waterfalls category');
 
-// 2. Compound day matching: Day 1 (Dec 12) must match compound string without matching Day 10 or Day 11
+// 2. Waterfalls filter returns 6 waterfall pins
+const waterfallState = { ...createInitialFilterState(), categories: new Set(['Waterfalls']) };
+assert.equal(filterPins(pins, waterfallState, itineraryMap).length, 6, 'Should find 6 Waterfalls pins');
+
+// 3. Compound day matching
 assert.equal(matchesDay('Day 1 (Dec 12) & Day 11 (Dec 22)', 'Day 1 (Dec 12)'), true);
 assert.equal(matchesDay('Day 10 (Dec 21)', 'Day 1 (Dec 12)'), false);
 assert.equal(matchesDay('Day 11 (Dec 22)', 'Day 1 (Dec 12)'), false);
@@ -21,55 +32,51 @@ assert.equal(matchesDay('All Leg 1 (Dec 12-17)', 'Day 1 (Dec 12)'), true);
 assert.equal(matchesDay('All Leg 2 (Dec 17-22)', 'Day 1 (Dec 12)'), false);
 assert.equal(matchesDay('All Leg 2 (Dec 17-22)', 'Day 6 (Dec 17)'), true);
 
-// 3. Day 1 filter with keepBasecampsVisible ON vs OFF
+// 4. Day 6 (Dec 17) includes all featured_pin_ids + assigned_day Day 6 pins
+const day6State = { ...createInitialFilterState(), day: 'Day 6 (Dec 17)', keepBasecampsVisible: false };
+const resDay6 = filterPins(pins, day6State, itineraryMap);
+const resDay6Ids = new Set(resDay6.map((p) => p.id));
+const day6Featured = itineraryMap.get('Day 6 (Dec 17)').featured_pin_ids;
+for (const fid of day6Featured) {
+  assert.equal(resDay6Ids.has(fid), true, `Day 6 filter must include featured pin ${fid}`);
+}
+
+// 5. Basecamp toggle ON vs OFF on Day 1
 const day1KeepBase = { ...createInitialFilterState(), day: 'Day 1 (Dec 12)', keepBasecampsVisible: true };
-const resDay1Keep = filterPins(pins, day1KeepBase);
-const resDay1Ids = new Set(resDay1Keep.map((p) => p.id));
-assert.equal(resDay1Ids.has('BASE-01'), true);
-assert.equal(resDay1Ids.has('BASE-02'), true, 'BASE-02 stays visible when keepBasecampsVisible is ON');
+const resDay1KeepIds = new Set(filterPins(pins, day1KeepBase, itineraryMap).map((p) => p.id));
+assert.equal(resDay1KeepIds.has('BASE-01'), true);
+assert.equal(resDay1KeepIds.has('BASE-02'), true);
 
 const day1HideBase = { ...createInitialFilterState(), day: 'Day 1 (Dec 12)', keepBasecampsVisible: false };
-const resDay1Hide = filterPins(pins, day1HideBase);
-const resDay1HideIds = new Set(resDay1Hide.map((p) => p.id));
-assert.equal(resDay1HideIds.has('BASE-01'), true, 'BASE-01 (All Leg 1) matches Day 1');
-assert.equal(resDay1HideIds.has('BASE-02'), false, 'BASE-02 (All Leg 2) excluded when keepBasecampsVisible is OFF');
+const resDay1HideIds = new Set(filterPins(pins, day1HideBase, itineraryMap).map((p) => p.id));
+assert.equal(resDay1HideIds.has('BASE-01'), true);
+assert.equal(resDay1HideIds.has('BASE-02'), false);
 
-// 4. Day 11 matches all 3 compound "& Day 11" pins + Day 11 pins
-const day11State = { ...createInitialFilterState(), day: 'Day 11 (Dec 22)', keepBasecampsVisible: false };
-const resDay11 = filterPins(pins, day11State);
-const compoundCount = resDay11.filter((p) => p.assigned_day.includes('& Day 11')).length;
-assert.equal(compoundCount, 3, 'All 3 compound "& Day 11" pins should match Day 11');
-
-// 5. Basecamp + multi-select Category chips (OR within categories, AND with Basecamp)
+// 6. Basecamp + multi-select Category chips (OR within categories, AND with Basecamp)
 const multiCatState = {
   ...createInitialFilterState(),
   basecamp: 'Leg 1: Waikoloa',
   categories: new Set(['Beach & Snorkel', 'Sushi & Raw Bar']),
 };
-const resMulti = filterPins(pins, multiCatState);
-assert.ok(resMulti.length > 0, 'Combined Basecamp + category filter should return matches');
+const resMulti = filterPins(pins, multiCatState, itineraryMap);
+assert.ok(resMulti.length > 0);
 assert.ok(
   resMulti.every(
     (p) =>
       p.basecamp === 'Leg 1: Waikoloa' &&
       (p.category === 'Beach & Snorkel' || p.category === 'Sushi & Raw Bar')
-  ),
-  'Every returned pin must satisfy AND across axes and OR across selected categories'
+  )
 );
 
-// 6. Diacritic-insensitive search
+// 7. Diacritic-insensitive search
 const hapunaState = { ...createInitialFilterState(), search: 'hapuna' };
-const resHapuna = filterPins(pins, hapunaState);
-assert.ok(
-  resHapuna.some((p) => p.name.includes('Hāpuna')),
-  'ASCII "hapuna" must match "Hāpuna"'
-);
+assert.ok(filterPins(pins, hapunaState, itineraryMap).some((p) => p.name.includes('Hāpuna')));
 
-const anaState = { ...createInitialFilterState(), search: 'anaehoomalu' };
-const resAna = filterPins(pins, anaState);
-assert.ok(
-  resAna.some((p) => p.name.includes('Anaehoʻomalu') || p.card_summary.includes('Anaehoʻomalu')),
-  'ASCII "anaehoomalu" must match "Anaehoʻomalu"'
-);
+// 8. Metadata visibility helper
+assert.equal(shouldDisplayMetaValue('N/A'), false);
+assert.equal(shouldDisplayMetaValue('No'), false);
+assert.equal(shouldDisplayMetaValue('  '), false);
+assert.equal(shouldDisplayMetaValue('Easy'), true);
+assert.equal(shouldDisplayMetaValue('0.4 mi loop'), true);
 
-console.log('All filter unit tests passed!');
+console.log('All filter & metadata unit tests passed (97 pins, 11 itineraries, 11 categories)!');

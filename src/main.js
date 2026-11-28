@@ -1,10 +1,16 @@
 import pins from './data/pins.json';
-import { createInitialFilterState, filterPins } from './state/filters.js';
+import itineraries from './data/itineraries.json';
+import {
+  buildItineraryMap,
+  createInitialFilterState,
+  filterPins,
+} from './state/filters.js';
 import { createMapController } from './map/mapController.js';
 import { setupGeolocation } from './map/geolocation.js';
 import { initSidebar } from './ui/sidebar.js';
 import { renderPinList } from './ui/listView.js';
 import { renderDetailCard } from './ui/detailCard.js';
+import { renderDayPlanCard } from './ui/dayPlan.js';
 import './styles/main.css';
 
 const MOBILE_BREAKPOINT = 768;
@@ -43,8 +49,9 @@ function registerServiceWorker() {
   }
 }
 
-function setupOfflineBanner() {
+function setupOfflineBanner(totalSpots) {
   const banner = document.getElementById('offline-banner');
+  banner.textContent = `Offline Mode — All ${totalSpots} cards available`;
   const sync = () => {
     banner.hidden = navigator.onLine;
   };
@@ -55,7 +62,7 @@ function setupOfflineBanner() {
 
 function bootstrap() {
   registerServiceWorker();
-  setupOfflineBanner();
+  setupOfflineBanner(pins.length);
 
   const appEl = document.getElementById('app');
   const mapEl = document.getElementById('map');
@@ -65,9 +72,11 @@ function bootstrap() {
   const desktopCollapseBtn = document.getElementById('desktop-collapse-btn');
   const desktopExpandBtn = document.getElementById('desktop-expand-btn');
   const desktopPanelBody = document.getElementById('desktop-panel-body');
+  const desktopDayPlanSlot = document.getElementById('desktop-day-plan-slot');
   const desktopDetailContainer = document.getElementById('detail-container');
   const desktopListContainer = document.getElementById('list-container');
 
+  const mobileDayPlanSlot = document.getElementById('mobile-day-plan-slot');
   const mobileFilterToggle = document.getElementById('mobile-filter-toggle');
   const mobileViewToggle = document.getElementById('mobile-view-toggle');
   const filterPanel = document.getElementById('filter-panel');
@@ -78,10 +87,13 @@ function bootstrap() {
 
   const filterState = createInitialFilterState();
   const pinById = new Map(pins.map((p) => [p.id, p]));
+  const itineraryMap = buildItineraryMap(itineraries);
 
   let selectedPinId = null;
   let mobileSheetMode = 'closed'; // 'closed' | 'detail' | 'list'
   let mobileFiltersOpen = false;
+  let dayPlanDesktopExpanded = true;
+  let dayPlanMobileExpanded = false;
 
   const mapController = createMapController(mapEl, pins, {
     onSelectPin: (pinId, opts) => selectPin(pinId, opts),
@@ -99,6 +111,55 @@ function bootstrap() {
     onFilterChange: () => applyFilters(),
     onReset: () => resetAllFilters(),
   });
+
+  function getActiveItinerary() {
+    return itineraryMap.get(filterState.day) || null;
+  }
+
+  function renderDayPlanSlots() {
+    const activeItinerary = getActiveItinerary();
+    desktopDayPlanSlot.innerHTML = '';
+    mobileDayPlanSlot.innerHTML = '';
+
+    if (!activeItinerary) {
+      desktopDayPlanSlot.hidden = true;
+      mobileDayPlanSlot.hidden = true;
+      appEl.classList.remove('app--mobile-day-plan');
+      return;
+    }
+
+    desktopDayPlanSlot.hidden = false;
+    desktopDayPlanSlot.appendChild(
+      renderDayPlanCard(activeItinerary, {
+        pinById,
+        expanded: dayPlanDesktopExpanded,
+        variant: 'desktop',
+        onToggleExpand: (nextExpanded) => {
+          dayPlanDesktopExpanded = nextExpanded;
+          renderDayPlanSlots();
+        },
+        onJumpToPin: (pinId) => jumpToPin(pinId),
+      })
+    );
+
+    mobileDayPlanSlot.hidden = false;
+    appEl.classList.add('app--mobile-day-plan');
+    mobileDayPlanSlot.appendChild(
+      renderDayPlanCard(activeItinerary, {
+        pinById,
+        expanded: dayPlanMobileExpanded,
+        variant: 'mobile',
+        onToggleExpand: (nextExpanded) => {
+          dayPlanMobileExpanded = nextExpanded;
+          if (nextExpanded) {
+            setMobileFiltersOpen(false);
+          }
+          renderDayPlanSlots();
+        },
+        onJumpToPin: (pinId) => jumpToPin(pinId),
+      })
+    );
+  }
 
   function renderDesktopPanel(filtered) {
     const selectedPin = selectedPinId ? pinById.get(selectedPinId) : null;
@@ -167,13 +228,14 @@ function bootstrap() {
   }
 
   function getFilteredPins() {
-    return filterPins(pins, filterState);
+    return filterPins(pins, filterState, itineraryMap);
   }
 
   function applyFilters() {
     const filtered = getFilteredPins();
     sidebar.updateCount(filtered.length);
     mapController.renderPins(filtered);
+    renderDayPlanSlots();
 
     if (selectedPinId && !filtered.some((p) => p.id === selectedPinId)) {
       selectedPinId = null;
@@ -187,18 +249,40 @@ function bootstrap() {
     renderMobileSheet(filtered);
   }
 
+  function jumpToPin(pinId) {
+    if (!pinById.has(pinId)) return;
+
+    // Ensure conflicting Basecamp/Category/Search filters do not hide the jumped pin
+    const currentFiltered = getFilteredPins();
+    if (!currentFiltered.some((p) => p.id === pinId)) {
+      filterState.basecamp = 'All';
+      filterState.categories = new Set();
+      filterState.search = '';
+      sidebar.syncControls();
+      applyFilters();
+    }
+
+    if (isMobileViewport()) {
+      dayPlanMobileExpanded = false;
+      renderDayPlanSlots();
+    }
+
+    selectPin(pinId, { pan: true });
+  }
+
   function selectPin(pinId, { pan = true } = {}) {
     if (!pinById.has(pinId)) return;
     selectedPinId = pinId;
     mapController.setSelectedPin(pinId, { pan });
 
-    // If desktop sidebar was collapsed, expand it so the detail card is visible
     if (!isMobileViewport() && appEl.classList.contains('app--sidebar-collapsed')) {
       setDesktopSidebarCollapsed(false);
     }
 
     if (isMobileViewport()) {
       setMobileFiltersOpen(false);
+      dayPlanMobileExpanded = false;
+      renderDayPlanSlots();
       mobileSheetMode = 'detail';
     }
 
@@ -215,6 +299,7 @@ function bootstrap() {
     filterState.keepBasecampsVisible = fresh.keepBasecampsVisible;
     filterState.categories = new Set();
     filterState.search = '';
+    dayPlanMobileExpanded = false;
     sidebar.syncControls();
     applyFilters();
   }
@@ -231,6 +316,10 @@ function bootstrap() {
     filterPanel.classList.toggle('filter-panel--open', open);
     mobileFilterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     mobileFilterToggle.classList.toggle('btn-pill--active', open);
+    if (open) {
+      dayPlanMobileExpanded = false;
+      renderDayPlanSlots();
+    }
   }
 
   desktopCollapseBtn.addEventListener('click', () => setDesktopSidebarCollapsed(true));
@@ -242,6 +331,8 @@ function bootstrap() {
 
   mobileViewToggle.addEventListener('click', () => {
     setMobileFiltersOpen(false);
+    dayPlanMobileExpanded = false;
+    renderDayPlanSlots();
     if (mobileSheetMode === 'list') {
       mobileSheetMode = 'closed';
     } else {
@@ -266,10 +357,10 @@ function bootstrap() {
     }
   });
 
-  // Expose minimal read-only state hook for automated checks if needed
   window.__BIG_ISLAND_APP__ = {
     getTotalCount: () => pins.length,
     getFilteredCount: () => getFilteredPins().length,
+    getItineraryCount: () => itineraries.length,
     invalidateMapSize: () => mapController.invalidateMapSize(),
   };
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const REQUIRED_KEYS = [
+const REQUIRED_PIN_KEYS = [
   'id',
   'name',
   'pin_type',
@@ -22,22 +22,35 @@ const REQUIRED_KEYS = [
   'apple_maps_url',
 ];
 
-const EXPECTED_COUNT = 74;
+const REQUIRED_ITINERARY_KEYS = [
+  'day_key',
+  'date_label',
+  'basecamp',
+  'theme_title',
+  'morning_plan',
+  'afternoon_plan',
+  'evening_plan',
+  'weather_or_flex_pivots',
+  'logistics_alerts',
+  'est_drive_load',
+  'featured_pin_ids',
+];
+
 const pinsPath = path.resolve('src/data/pins.json');
+const itinerariesPath = path.resolve('src/data/itineraries.json');
 
 if (!fs.existsSync(pinsPath)) {
   console.error(`Validation failed: ${pinsPath} does not exist.`);
   process.exit(1);
 }
-
-const pins = JSON.parse(fs.readFileSync(pinsPath, 'utf8'));
-if (!Array.isArray(pins)) {
-  console.error('Validation failed: pins.json is not an array.');
+if (!fs.existsSync(itinerariesPath)) {
+  console.error(`Validation failed: ${itinerariesPath} does not exist.`);
   process.exit(1);
 }
 
-if (pins.length !== EXPECTED_COUNT) {
-  console.error(`Validation failed: Expected ${EXPECTED_COUNT} pins, found ${pins.length}.`);
+const pins = JSON.parse(fs.readFileSync(pinsPath, 'utf8'));
+if (!Array.isArray(pins) || pins.length === 0) {
+  console.error('Validation failed: pins.json must be a non-empty array.');
   process.exit(1);
 }
 
@@ -47,7 +60,7 @@ const categoryCounts = new Map();
 
 for (let i = 0; i < pins.length; i++) {
   const pin = pins[i];
-  for (const key of REQUIRED_KEYS) {
+  for (const key of REQUIRED_PIN_KEYS) {
     if (!(key in pin)) {
       console.error(`Validation failed: Pin #${i} missing key "${key}".`);
       process.exit(1);
@@ -89,8 +102,38 @@ if (!seenIds.has('BASE-01') || !seenIds.has('BASE-02')) {
   process.exit(1);
 }
 
-const duplicates = [...coordBuckets.entries()].filter(([, ids]) => ids.length > 1);
-console.log(`Validated ${pins.length} pins (${categoryCounts.size} categories, BASE-01 & BASE-02 present).`);
-if (duplicates.length > 0) {
-  console.log(`Co-located coordinate pairs (${duplicates.length}): ${duplicates.map(([k, ids]) => `${ids.join('+')}@${k}`).join('; ')}`);
+const itineraries = JSON.parse(fs.readFileSync(itinerariesPath, 'utf8'));
+if (!Array.isArray(itineraries) || itineraries.length !== 11) {
+  console.error(`Validation failed: Expected 11 itineraries, found ${Array.isArray(itineraries) ? itineraries.length : 'non-array'}.`);
+  process.exit(1);
 }
+
+const seenDays = new Set();
+for (let i = 0; i < itineraries.length; i++) {
+  const day = itineraries[i];
+  for (const key of REQUIRED_ITINERARY_KEYS) {
+    if (!(key in day)) {
+      console.error(`Validation failed: Itinerary #${i} missing key "${key}".`);
+      process.exit(1);
+    }
+  }
+  if (!day.day_key || seenDays.has(day.day_key)) {
+    console.error(`Validation failed: Duplicate or empty day_key "${day.day_key}".`);
+    process.exit(1);
+  }
+  seenDays.add(day.day_key);
+
+  if (!Array.isArray(day.featured_pin_ids) || day.featured_pin_ids.length === 0) {
+    console.error(`Validation failed: ${day.day_key} must have a non-empty featured_pin_ids array.`);
+    process.exit(1);
+  }
+
+  for (const pinId of day.featured_pin_ids) {
+    if (!seenIds.has(pinId)) {
+      console.error(`Validation failed: ${day.day_key} references unknown featured_pin_id "${pinId}".`);
+      process.exit(1);
+    }
+  }
+}
+
+console.log(`Validated ${pins.length} pins (${categoryCounts.size} categories, BASE-01 & BASE-02 present) and ${itineraries.length} daily itineraries.`);

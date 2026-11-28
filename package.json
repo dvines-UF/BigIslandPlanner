@@ -13,7 +13,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^2.0.0"
   },
   "devDependencies": {
     "vite": "^6.0.0"

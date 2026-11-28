@@ -1,5 +1,4 @@
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import L, { MarkerClusterGroup } from './leafletSetup.js';
 import { CATEGORY_COLORS } from '../state/filters.js';
 
 const BIG_ISLAND_CENTER = [19.65, -155.55];
@@ -13,37 +12,6 @@ function escapeAttr(str) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-/**
- * Apply tiny deterministic display offsets only when multiple pins share exact coordinates
- * so every pin remains individually clickable without altering navigation URLs.
- */
-function computeDisplayOffsets(pins) {
-  const groups = new Map();
-  for (const pin of pins) {
-    const key = `${pin.lat.toFixed(6)},${pin.lng.toFixed(6)}`;
-    const list = groups.get(key) || [];
-    list.push(pin);
-    groups.set(key, list);
-  }
-
-  const displayCoords = new Map();
-  for (const group of groups.values()) {
-    if (group.length === 1) {
-      displayCoords.set(group[0].id, [group[0].lat, group[0].lng]);
-      continue;
-    }
-    const radius = 0.00022;
-    group.forEach((pin, idx) => {
-      const angle = (2 * Math.PI * idx) / group.length;
-      displayCoords.set(pin.id, [
-        pin.lat + radius * Math.sin(angle),
-        pin.lng + radius * Math.cos(angle),
-      ]);
-    });
-  }
-  return displayCoords;
 }
 
 function buildMarkerIcon(pin, isSelected) {
@@ -97,15 +65,32 @@ export function createMapController(containerEl, allPins, { onSelectPin }) {
       'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',
   }).addTo(map);
 
-  const markerLayer = L.layerGroup().addTo(map);
-  const displayCoords = computeDisplayOffsets(allPins);
+  const basecampLayer = L.layerGroup().addTo(map);
+
+  const clusterGroup = new MarkerClusterGroup({
+    maxClusterRadius: 28,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    zoomToBoundsOnClick: true,
+    spiderfyDistanceMultiplier: 1.4,
+    iconCreateFunction(cluster) {
+      const count = cluster.getChildCount();
+      const sizeClass = count >= 15 ? 'cluster-badge--lg' : count >= 6 ? 'cluster-badge--md' : 'cluster-badge--sm';
+      return L.divIcon({
+        html: `<div class="cluster-badge ${sizeClass}"><span>${count}</span></div>`,
+        className: 'cluster-div-icon',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+      });
+    },
+  }).addTo(map);
+
   const markerMap = new Map();
   let currentSelectedId = null;
 
   for (const pin of allPins) {
-    const coords = displayCoords.get(pin.id) || [pin.lat, pin.lng];
     const isBasecamp = pin.id === 'BASE-01' || pin.id === 'BASE-02' || pin.category === 'Basecamp';
-    const marker = L.marker(coords, {
+    const marker = L.marker([pin.lat, pin.lng], {
       icon: buildMarkerIcon(pin, false),
       zIndexOffset: isBasecamp ? 500 : 0,
       alt: pin.name,
@@ -127,12 +112,22 @@ export function createMapController(containerEl, allPins, { onSelectPin }) {
 
   function renderPins(filteredPins) {
     const visibleIds = new Set(filteredPins.map((p) => p.id));
-    markerLayer.clearLayers();
+    basecampLayer.clearLayers();
+    clusterGroup.clearLayers();
 
+    const clusteredMarkers = [];
     for (const pin of filteredPins) {
       const entry = markerMap.get(pin.id);
       if (!entry) continue;
-      entry.marker.addTo(markerLayer);
+      if (entry.isBasecamp) {
+        entry.marker.addTo(basecampLayer);
+      } else {
+        clusteredMarkers.push(entry.marker);
+      }
+    }
+
+    if (clusteredMarkers.length > 0) {
+      clusterGroup.addLayers(clusteredMarkers);
     }
 
     if (currentSelectedId && !visibleIds.has(currentSelectedId)) {
@@ -153,11 +148,17 @@ export function createMapController(containerEl, allPins, { onSelectPin }) {
       const next = markerMap.get(currentSelectedId);
       next.marker.setIcon(buildMarkerIcon(next.pin, true));
       next.marker.setZIndexOffset(1000);
+
       if (pan) {
-        const targetZoom = Math.max(map.getZoom(), 11);
-        map.panTo(next.marker.getLatLng(), { animate: true });
-        if (map.getZoom() < 10) {
+        if (next.isBasecamp) {
+          const targetZoom = Math.max(map.getZoom(), 11);
           map.setView(next.marker.getLatLng(), targetZoom, { animate: true });
+        } else if (clusterGroup.hasLayer(next.marker)) {
+          clusterGroup.zoomToShowLayer(next.marker, () => {
+            map.panTo(next.marker.getLatLng(), { animate: true });
+          });
+        } else {
+          map.setView(next.marker.getLatLng(), Math.max(map.getZoom(), 12), { animate: true });
         }
       }
     }

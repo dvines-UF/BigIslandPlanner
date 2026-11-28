@@ -24,7 +24,9 @@ export const DAYS = [
 
 export const CATEGORIES = [
   'Basecamp',
+  'Provisioning & Transit',
   'Core Excursion',
+  'Waterfalls',
   'Hike & Nature',
   'Beach & Snorkel',
   'Lava Tube & Volcano',
@@ -32,20 +34,20 @@ export const CATEGORIES = [
   'Sushi & Raw Bar',
   'Sit-Down Dining',
   'Casual & Local Eats',
-  'Provisioning & Transit',
 ];
 
 export const CATEGORY_COLORS = {
   Basecamp: '#1e3a8a',
+  'Provisioning & Transit': '#475569',
   'Core Excursion': '#7c3aed',
-  'Hike & Nature': '#15803d',
-  'Beach & Snorkel': '#0284c7',
+  Waterfalls: '#06b6d4',
+  'Hike & Nature': '#16a34a',
+  'Beach & Snorkel': '#2563eb',
   'Lava Tube & Volcano': '#dc2626',
   'Food, Coffee & Farm': '#b45309',
-  'Sushi & Raw Bar': '#0d9488',
+  'Sushi & Raw Bar': '#0f766e',
   'Sit-Down Dining': '#db2777',
   'Casual & Local Eats': '#ea580c',
-  'Provisioning & Transit': '#475569',
 };
 
 export const STATUS_STYLES = {
@@ -63,6 +65,16 @@ export function createInitialFilterState() {
     categories: new Set(),
     search: '',
   };
+}
+
+export function buildItineraryMap(itineraries) {
+  const map = new Map();
+  for (const item of itineraries || []) {
+    if (item && item.day_key) {
+      map.set(item.day_key, item);
+    }
+  }
+  return map;
 }
 
 /**
@@ -97,7 +109,6 @@ export function matchesDay(assignedDay, selectedDay) {
   }
 
   const dayNum = Number.parseInt(dayMatch[1], 10);
-  // Word boundary prevents "Day 1" from matching "Day 10" or "Day 11"
   const exactDayRegex = new RegExp(`\\bDay\\s+${dayNum}\\b`, 'i');
   if (exactDayRegex.test(raw)) return true;
 
@@ -107,9 +118,11 @@ export function matchesDay(assignedDay, selectedDay) {
   return false;
 }
 
-export function filterPins(pins, state) {
+export function filterPins(pins, state, itineraryMap = null) {
   const query = normalizeText(state.search);
   const hasCategories = state.categories && state.categories.size > 0;
+  const dayItinerary = itineraryMap && state.day ? itineraryMap.get(state.day) : null;
+  const featuredSet = dayItinerary ? new Set(dayItinerary.featured_pin_ids || []) : null;
 
   return pins.filter((pin) => {
     if (state.basecamp !== 'All' && pin.basecamp !== state.basecamp) {
@@ -118,7 +131,8 @@ export function filterPins(pins, state) {
 
     const isBasecampPin = pin.category === 'Basecamp' || pin.pin_type === 'Basecamp';
     if (!(state.keepBasecampsVisible && isBasecampPin)) {
-      if (!matchesDay(pin.assigned_day, state.day)) {
+      const inFeatured = featuredSet ? featuredSet.has(pin.id) : false;
+      if (!inFeatured && !matchesDay(pin.assigned_day, state.day)) {
         return false;
       }
     }
