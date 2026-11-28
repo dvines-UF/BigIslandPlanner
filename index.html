@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Big Island 2026 — Family Trip Map</title>
+
+    <meta name="description" content="Offline-first interactive map & planner for Big Island, Hawaii (Dec 12–22, 2026)." />
+    <meta name="theme-color" content="#0f2942" />
+
+    <!-- iOS & Android Home Screen PWA tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Big Island 2026" />
+
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Desktop / Mobile Filter & List Shell -->
+      <aside id="sidebar" class="sidebar" aria-label="Trip Filters and Locations">
+        <header class="app-header">
+          <div class="header-top">
+            <div class="brand">
+              <img src="./icons/icon-192.png" alt="" class="brand-icon" width="28" height="28" />
+              <div>
+                <h1>Big Island 2026</h1>
+                <p class="subtitle">Dec 12–22 Family Map</p>
+              </div>
+            </div>
+            <div class="header-actions">
+              <button id="mobile-filter-toggle" class="btn-pill mobile-only" type="button" aria-expanded="false" aria-controls="filter-panel">
+                Filters
+              </button>
+              <button id="mobile-view-toggle" class="btn-pill btn-pill--primary mobile-only" type="button">
+                List
+              </button>
+              <button id="desktop-collapse-btn" class="btn-icon desktop-only" type="button" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true">
+                <span aria-hidden="true">◀</span>
+              </button>
+            </div>
+          </div>
+          <div id="offline-banner" class="offline-banner" hidden role="status" aria-live="polite">
+            Offline Mode — All 74 cards available
+          </div>
+        </header>
+
+        <section id="filter-panel" class="filter-panel" aria-label="Filter spots">
+          <div class="search-row">
+            <label for="search-input" class="sr-only">Search spots</label>
+            <div class="search-wrap">
+              <input id="search-input" type="search" placeholder="Search spots, food, gear, hours…" autocomplete="off" />
+              <button id="search-clear" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+            </div>
+          </div>
+
+          <div class="select-grid">
+            <div class="field">
+              <label for="basecamp-select">Basecamp / Leg</label>
+              <select id="basecamp-select"></select>
+            </div>
+            <div class="field">
+              <label for="day-select">Trip Day</label>
+              <select id="day-select"></select>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <label class="checkbox-label">
+              <input id="keep-basecamps-toggle" type="checkbox" checked />
+              <span>Always show Basecamps</span>
+            </label>
+            <button id="reset-filters-btn" class="btn-link" type="button">Reset Filters</button>
+          </div>
+
+          <div class="chips-header">
+            <span class="chips-label">Categories</span>
+            <span id="spot-counter" class="spot-counter">Showing 74 of 74 spots</span>
+          </div>
+          <div id="category-chips" class="category-chips" role="group" aria-label="Category filters"></div>
+        </section>
+
+        <div id="desktop-panel-body" class="panel-body">
+          <div id="detail-container" class="detail-container" hidden></div>
+          <div id="list-container" class="list-container" role="list"></div>
+        </div>
+      </aside>
+
+      <!-- Map Canvas -->
+      <main id="map-pane" class="map-pane">
+        <button id="desktop-expand-btn" class="map-expand-btn desktop-only" type="button" hidden title="Show sidebar" aria-label="Show sidebar">
+          ▶ Filters &amp; List
+        </button>
+
+        <div id="map" class="map-canvas" role="application" aria-label="Interactive map of Big Island, Hawaii"></div>
+
+        <button id="gps-btn" class="gps-btn" type="button" title="Locate me on map" aria-label="Center map on current GPS location">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="12" y1="2" x2="12" y2="6"></line>
+            <line x1="12" y1="18" x2="12" y2="22"></line>
+            <line x1="2" y1="12" x2="6" y2="12"></line>
+            <line x1="18" y1="12" x2="22" y2="12"></line>
+          </svg>
+        </button>
+
+        <div id="toast" class="toast" hidden role="alert" aria-live="assertive"></div>
+      </main>
+
+      <!-- Mobile Bottom Sheet (Pin Detail or Spot List) -->
+      <section id="mobile-sheet" class="mobile-sheet mobile-only" hidden aria-label="Spot details and list">
+        <div class="sheet-header">
+          <div class="sheet-handle" aria-hidden="true"></div>
+          <span id="mobile-sheet-title" class="sheet-title">Spot Details</span>
+          <button id="mobile-sheet-close" class="sheet-close" type="button" aria-label="Close panel">×</button>
+        </div>
+        <div id="mobile-sheet-body" class="sheet-body"></div>
+      </section>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
