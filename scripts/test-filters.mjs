@@ -14,9 +14,10 @@ const pins = JSON.parse(fs.readFileSync(path.resolve('src/data/pins.json'), 'utf
 const itineraries = JSON.parse(fs.readFileSync(path.resolve('src/data/itineraries.json'), 'utf8'));
 const itineraryMap = buildItineraryMap(itineraries);
 
-// 1. Default state returns all 97 pins and all 11 categories exist
+// 1. Default state returns all pins dynamically and all 11 categories exist
 const initial = createInitialFilterState();
-assert.equal(filterPins(pins, initial, itineraryMap).length, 97, 'Default state must show all 97 pins');
+assert.ok(pins.length >= 100, `Expected at least 100 pins, got ${pins.length}`);
+assert.equal(filterPins(pins, initial, itineraryMap).length, pins.length, 'Default state must show all pins dynamically');
 assert.equal(CATEGORIES.length, 11, 'Must define all 11 categories');
 assert.ok(CATEGORIES.includes('Waterfalls'), 'Must include Waterfalls category');
 
@@ -79,4 +80,44 @@ assert.equal(shouldDisplayMetaValue('  '), false);
 assert.equal(shouldDisplayMetaValue('Easy'), true);
 assert.equal(shouldDisplayMetaValue('0.4 mi loop'), true);
 
-console.log('All filter & metadata unit tests passed (97 pins, 11 itineraries, 11 categories)!');
+// 9. Verify live sheet sync additions & itinerary updates (ACT-51, ACT-52, Day 6/9/10)
+const pinById = new Map(pins.map((p) => [p.id, p]));
+const act51 = pinById.get('ACT-51');
+assert.ok(act51, 'ACT-51 (Kalōpā State Park) must exist');
+assert.equal(act51.lat, 20.0369);
+assert.equal(act51.lng, -155.4364);
+assert.equal(act51.assigned_day, 'Day 9 (Dec 20)');
+assert.ok(act51.gmaps_url.startsWith('https://') && act51.apple_maps_url.startsWith('https://'));
+assert.ok(act51.gear_or_hours.includes('7:00 AM - 8:00 PM') && act51.cost_booking.includes('Free'));
+
+const act52 = pinById.get('ACT-52');
+assert.ok(act52, 'ACT-52 (The Puna Trail) must exist');
+assert.equal(act52.lat, 19.6044);
+assert.equal(act52.lng, -154.9767);
+assert.equal(act52.assigned_day, 'Day 10 (Dec 21)');
+assert.ok(act52.gmaps_url.startsWith('https://') && act52.apple_maps_url.startsWith('https://'));
+assert.ok(act52.gear_or_hours.includes('8:00 AM - 5:00 PM') && /zero valuables/i.test(act52.gear_or_hours));
+
+assert.equal(day6Featured.includes('ACT-21'), false, 'Day 6 featured_pin_ids must exclude ACT-21');
+assert.equal(day6Featured.includes('ACT-40'), false, 'Day 6 featured_pin_ids must exclude ACT-40');
+for (const requiredId of ['ACT-18', 'ACT-20', 'LOG-03']) {
+  assert.equal(day6Featured.includes(requiredId), true, `Day 6 featured_pin_ids must include ${requiredId}`);
+}
+
+const day9State = { ...createInitialFilterState(), day: 'Day 9 (Dec 20)', keepBasecampsVisible: false };
+const day9Ids = new Set(filterPins(pins, day9State, itineraryMap).map((p) => p.id));
+const day9Featured = itineraryMap.get('Day 9 (Dec 20)').featured_pin_ids;
+assert.equal(day9Featured.includes('ACT-51') && day9Ids.has('ACT-51'), true, 'Day 9 must include ACT-51');
+assert.equal(day9Featured.includes('ACT-21') && day9Ids.has('ACT-21'), true, 'Day 9 must include ACT-21');
+
+const day10State = { ...createInitialFilterState(), day: 'Day 10 (Dec 21)', keepBasecampsVisible: false };
+const day10Ids = new Set(filterPins(pins, day10State, itineraryMap).map((p) => p.id));
+const day10Featured = itineraryMap.get('Day 10 (Dec 21)').featured_pin_ids;
+assert.equal(day10Featured.includes('ACT-52') && day10Ids.has('ACT-52'), true, 'Day 10 must include ACT-52');
+
+const kalopaRes = filterPins(pins, { ...createInitialFilterState(), search: 'kalopa' }, itineraryMap);
+assert.ok(kalopaRes.some((p) => p.id === 'ACT-51'), 'Diacritic-insensitive search "kalopa" must match ACT-51');
+const haenaRes = filterPins(pins, { ...createInitialFilterState(), search: 'haena' }, itineraryMap);
+assert.ok(haenaRes.some((p) => p.id === 'ACT-52'), 'Diacritic-insensitive search "haena" must match ACT-52');
+
+console.log(`All filter & metadata unit tests passed (${pins.length} pins, ${itineraries.length} itineraries, ${CATEGORIES.length} categories)!`);
